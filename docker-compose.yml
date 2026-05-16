@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: voting_db_567
+    ports:
+      - "5467:5432"
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: voting_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d voting_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: voting_backend_567
+    ports:
+      - "8567:8567"
+    environment:
+      DATABASE_URL: postgres://user:password@db:5432/voting_db
+      PORT: 8567
+      JWT_SECRET: supersecretkey123
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "npx prisma db push && npx prisma db seed && npm start"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: voting_frontend_567
+    ports:
+      - "3567:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
